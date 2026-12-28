@@ -1,67 +1,41 @@
-# 🏛️ Show-Me Assistant (Missouri DMV Chatbot)
+# Show-Me Assistant
 
-An intelligent, autonomous virtual assistant designed to help Missouri residents navigate complex Department of Revenue (MoDOR) requirements. From identifying Real ID documents to mapping local DMV branches and deciphering emissions testing rules across specific counties, this bot relies on **live web agent capabilities** to ensure no stale data ever hits the user.
+An unofficial Missouri DMV assistant. It checks [dor.mo.gov](https://dor.mo.gov) through Google Search grounding before it answers, so rules and county exceptions don't go stale.
 
-## ✨ Features
+React 19 · TypeScript · Express 5 · Gemini · Vitest
 
-- **Google Search Grounding**: The backend intercepts user queries and autonomously browses `site:dor.mo.gov` to verify facts against the live Missouri government website instantly before generating a response.
-- **Dynamic Google Maps**: Generates smart redirect links to local licensing offices based on the user's city or zip code.
-- **Paced Chat UX**: Utilizes a custom React Markdown Typewriter effect alongside a bouncy CSS loading indicator to organically pace reading speeds and prevent "walls of text."
-- **Smart Edge-Cases**: Instructed to hunt for hidden exemptions (e.g., Gateway Vehicle Inspection Program requirements in St. Louis) during complex registration queries.
-- **Zero-Cost Unit Tests**: Implements a highly robust mock of the Google API using Vitest, guaranteeing offline, unmetered React UI and Express API testing.
+## How it works
 
-## 🏗️ Technical Stack
+- **The conversation is a small state machine.** [`chatReducer.ts`](src/chat/chatReducer.ts) allows exactly one state at a time: idle, waiting or failed. A second question can't start while one is in flight, and a late answer can't land in the wrong state.
+- **A failure keeps the question.** The network dropping, a timeout, a server error and an unreadable answer each show a plain message and a "Try again" button. Retrying doesn't repeat the question in the conversation.
+- **The browser never sees internal errors.** [`app.ts`](server/app.ts) validates input, logs the cause on the server and returns a generic message.
+- **It works without a mouse or a screen.** Controls have labels, the conversation is a live region, and answers are read once instead of character by character. Motion is off when the system asks for that.
 
-- **Frontend**: React 19, Vite, Lucide React (Icons), React Markdown
-- **Backend API**: Node.js, Express, CORS
-- **Generative AI**: `@google/generative-ai` SDK (`gemini-2.5-flash`)
-- **Testing framework**: Vitest, React Testing Library, Supertest, JSDOM
+## Run it
 
-## 🚀 Getting Started
+You need Node 22 or later and a [Gemini API key](https://aistudio.google.com/apikey).
 
-### 1. Installation Environment
-Ensure you have Node.js (>v20) installed.
 ```bash
-# Clone the repository
-git clone [...]
-cd mo-dmv-bot
-
-# Install dependencies (ensure node_modules is clean)
 npm install
+cp server/.env.example server/.env   # then add your key
+
+npm run server   # API on http://localhost:3000
+npm run dev      # app on http://localhost:5173, in a second terminal
 ```
 
-### 2. Environment Configuration
-Create a `.env` file inside the `server/` directory and bind your Google Gemini API key:
-```env
-# /server/.env
-GEMINI_API_KEY="AIzaSy..."
-```
-*(Ensure your API token has standard search/grounding quotas enabled; Tier 1 billing is recommended for unthrottled Web Agent queries!)*
-
-### 3. Run the Dual Stack
-
-The architecture requires both the Vite Hot-Reloading UI and the Express Backend active simultaneously.
-
-**Terminal 1: Vite Frontend**
-```bash
-npm run dev
-# The UI compiles instantly and maps to http://localhost:5173 
-```
-
-**Terminal 2: Express Backend**
-```bash
-npm run server
-# The backend handles LLM orchestration at localhost:3000
-```
-
-## 🧪 Running Unit Tests
-
-The testing suite utilizes `Vitest` bound with `JSDOM` and `Supertest` to simulate user interactions and express routing without hitting live Google quotas.
+## Check it
 
 ```bash
-# Run the test suite once
-npm test -- --run
-
-# Or launch it in interactive watch-mode
-npm test
+npm run lint
+npm run typecheck
+npm test         # no API key or network needed
+npm run build
 ```
+
+CI runs all four on every pull request.
+
+## Limits
+
+- Conversations are kept in server memory, so a restart clears them.
+- There is no rate limiting. Add it before putting this on a public URL.
+- Answers come from a language model. Confirm anything important with the Department of Revenue.
